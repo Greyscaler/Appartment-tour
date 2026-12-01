@@ -2,8 +2,10 @@ import { Viewer } from '@photo-sphere-viewer/core';
 import { VirtualTourPlugin } from '@photo-sphere-viewer/virtual-tour-plugin';
 import '@photo-sphere-viewer/core/index.css';
 import '@photo-sphere-viewer/virtual-tour-plugin/index.css';
+import '@playcanvas/supersplat-viewer/viewer.css';
 import './style.css';
 import { GaussianSplatViewer } from './gs/GaussianSplatViewer';
+import { WebGpuGaussianSplatViewer } from './gs/WebGpuGaussianSplatViewer';
 import { GS_TRANSITION_CONFIG, TransitionController } from './gs/TransitionController';
 
 // Increase this value to spread multiple navigation arrows farther apart.
@@ -150,12 +152,24 @@ async function loadTour() {
     tourData = await response.json();
     validateTour(tourData);
     renderSceneList(tourData.scenes);
-    const gsViewer = new GaussianSplatViewer(gsLayer, {
+    const webGpuViewer = new WebGpuGaussianSplatViewer(gsLayer, {
       url: `${import.meta.env.BASE_URL}Appartment.sog`,
       debug: GS_TRANSITION_CONFIG.debug,
     });
-    // Start loading the reconstruction while Photo Sphere Viewer builds its nodes.
-    const gsReadyPromise = gsViewer.initialize();
+    // Prefer SuperSplat's WebGPU stochastic renderer. Keep the existing
+    // PlayCanvas viewer as a fallback for browsers without WebGPU.
+    let gsViewer;
+    const gsReadyPromise = webGpuViewer.initialize().then(async (webGpuReady) => {
+      if (webGpuReady) {
+        gsViewer = webGpuViewer;
+        return true;
+      }
+      gsViewer = new GaussianSplatViewer(gsLayer, {
+        url: `${import.meta.env.BASE_URL}Appartment.sog`,
+        debug: GS_TRANSITION_CONFIG.debug,
+      });
+      return gsViewer.initialize();
+    });
 
     const viewer = new Viewer({
       container: viewerElement,
