@@ -49,6 +49,15 @@ export class WebGpuGaussianSplatViewer {
       this.viewer.events.on('performanceMode:changed', (enabled) => {
         if (!enabled && !this.destroyed) this.viewer.state.performanceMode = true;
       });
+      // Use the lowest quality budget as well. Performance Mode changes the
+      // renderer to stochastic rendering; the quality level controls the splat
+      // budget and render resolution.
+      this.viewer.state.quality = 'performance';
+      this.viewer.events.on('quality:changed', (quality) => {
+        if (quality !== 'performance' && !this.destroyed) {
+          this.viewer.state.quality = 'performance';
+        }
+      });
       this.camera = this.viewer.app.root.findByName('camera');
       if (!this.camera) throw new Error('SuperSplat camera was not found.');
 
