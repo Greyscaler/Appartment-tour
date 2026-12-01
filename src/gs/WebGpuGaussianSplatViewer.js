@@ -1,4 +1,5 @@
 import { createViewer } from '@playcanvas/supersplat-viewer/viewer';
+import { defaultSettings } from '@playcanvas/supersplat-viewer/settings';
 import { easeInOut, interpolatePose } from './cameraMath';
 
 /**
@@ -13,6 +14,7 @@ export class WebGpuGaussianSplatViewer {
     this.debug = debug;
     this.viewer = null;
     this.camera = null;
+    this.activeFov = null;
     this.ready = false;
     this.destroyed = false;
   }
@@ -21,12 +23,16 @@ export class WebGpuGaussianSplatViewer {
     try {
       this.viewer = await createViewer({
         container: this.container,
-        settings: {},
+        settings: defaultSettings('environment'),
         contentUrl: this.url,
         renderer: 'webgpu',
         ui: false,
+        noanim: true,
+        exposeGlobals: true,
         framesInFlight: 1,
-        debug: this.debug,
+        // The official camera-state hook is exposed by the debug controller.
+        // We hide that controller immediately after initialization below.
+        debug: true,
       });
 
       // createViewer may fall back to WebGL when WebGPU is unavailable. In that
@@ -36,9 +42,37 @@ export class WebGpuGaussianSplatViewer {
         return false;
       }
 
+      // Keep the real SuperSplat Performance Mode permanently enabled. The
+      // viewer has no UI in this integration, but this guard also protects
+      // against a stale local-storage preference or external state changes.
       this.viewer.state.performanceMode = true;
+      this.viewer.events.on('performanceMode:changed', (enabled) => {
+        if (!enabled && !this.destroyed) this.viewer.state.performanceMode = true;
+      });
       this.camera = this.viewer.app.root.findByName('camera');
       if (!this.camera) throw new Error('SuperSplat camera was not found.');
+
+      // SuperSplat applies its internal camera to the entity on every update.
+      // Keep its projection vertical, matching Photo Sphere Viewer.
+      this.forceCameraProjection = () => {
+        if (this.camera && !this.destroyed) this.camera.camera.horizontalFov = false;
+        if (this.camera && !this.destroyed && this.activeFov != null) {
+          // FlyController writes its own default FOV during update. Apply the
+          // tour FOV after that update so the rendered camera matches the pano.
+          this.camera.camera.fov = this.activeFov;
+        }
+      };
+      this.viewer.app.on('update', this.forceCameraProjection);
+
+      // createViewer resolves when the GPU device exists and loading starts,
+      // not when the first complete splat frame is visible. Do not let the
+      // transition controller reveal this layer until that first frame exists.
+      if (!this.viewer.state.loaded) {
+        await new Promise((resolve) => {
+          this.viewer.events.once('loaded:changed', resolve);
+        });
+      }
+      this.container.querySelector('.sse-debug-panel')?.style.setProperty('display', 'none', 'important');
       this.ready = true;
       return true;
     } catch (error) {
@@ -50,10 +84,24 @@ export class WebGpuGaussianSplatViewer {
 
   setCameraPose(pose) {
     if (!this.camera || this.destroyed) return;
+    this.activeFov = pose.fov;
     this.camera.setPosition(pose.position);
     this.camera.setRotation(pose.rotation);
-    this.camera.camera.fov = pose.fov;
+    const angles = pose.angles ?? this.camera.getEulerAngles();
+    const snapshot = {
+      position: [pose.position.x, pose.position.y, pose.position.z],
+      angles: [angles.x, angles.y, angles.z],
+      distance: 1,
+      fov: pose.fov,
+      mode: 'fly',
+    };
+    if (typeof window.setCameraState === 'function') {
+      window.setCameraState(snapshot);
+    } else {
+      this.camera.camera.fov = pose.fov;
+    }
     this.camera.camera.horizontalFov = false;
+    this.camera.camera.fov = pose.fov;
     this.viewer.app.renderNextFrame = true;
   }
 
@@ -86,6 +134,9 @@ export class WebGpuGaussianSplatViewer {
 
   destroy() {
     this.destroyed = true;
+    if (this.viewer?.app && this.forceCameraProjection) {
+      this.viewer.app.off('update', this.forceCameraProjection);
+    }
     this.viewer?.destroy();
     this.viewer = null;
     this.camera = null;

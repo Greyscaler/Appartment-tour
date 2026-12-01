@@ -45,19 +45,38 @@ export function poseFromDirection(position, direction, fov) {
   const horizontalDistance = Math.hypot(normalizedDirection.x, normalizedDirection.z);
   const yaw = Math.atan2(-normalizedDirection.x, -normalizedDirection.z);
   const pitch = Math.atan2(normalizedDirection.y, horizontalDistance);
-  const rotation = new Quat().setFromEulerAngles(
+  const angles = new Vec3(
     pitch * 180 / Math.PI,
     yaw * 180 / Math.PI,
     0,
   );
-  return { position: pos, target, rotation, fov };
+  const rotation = new Quat().setFromEulerAngles(angles.x, angles.y, angles.z);
+  return { position: pos, target, rotation, angles, fov };
 }
 
 export function interpolatePose(start, end, amount) {
   const position = new Vec3().lerp(start.position, end.position, amount);
-  const rotation = new Quat().slerp(start.rotation, end.rotation, amount);
+  // Interpolate the camera's yaw/pitch explicitly. Quaternion interpolation can
+  // choose an equivalent Euler representation with a 180-degree roll when the
+  // view crosses the +/-180-degree boundary. The viewer keeps the horizon level,
+  // so a shortest-path yaw plus linear pitch is the stable representation here.
+  const startAngles = start.angles ?? start.rotation.getEulerAngles();
+  const endAngles = end.angles ?? end.rotation.getEulerAngles();
+  const yawDelta = ((endAngles.y - startAngles.y + 540) % 360) - 180;
+  const angles = new Vec3(
+    startAngles.x + (endAngles.x - startAngles.x) * amount,
+    startAngles.y + yawDelta * amount,
+    0,
+  );
+  const rotation = new Quat().setFromEulerAngles(angles.x, angles.y, angles.z);
   const target = position.clone().add(rotation.transformVector(new Vec3(0, 0, -1)));
-  return { position, target, rotation, fov: start.fov + (end.fov - start.fov) * amount };
+  return {
+    position,
+    target,
+    rotation,
+    angles,
+    fov: start.fov + (end.fov - start.fov) * amount,
+  };
 }
 
 export function easeInOut(amount) {
