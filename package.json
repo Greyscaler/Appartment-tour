@@ -1,0 +1,18 @@
+{
+  "name": "apartment-tour",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@photo-sphere-viewer/core": "^5.14.0",
+    "@photo-sphere-viewer/virtual-tour-plugin": "^5.14.0",
+    "@playcanvas/supersplat-viewer": "^1.44.0",
+    "playcanvas": "^2.24.3",
+    "vite": "^7.0.0"
+  }
+}

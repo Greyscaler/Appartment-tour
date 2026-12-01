@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#0b1320" />
+    <title>Harbor House | Virtual Tour</title>
+  </head>
+  <body>
+    <main class="tour-shell">
+      <section class="viewer-panel" aria-label="360 degree apartment tour">
+        <div id="gs-layer" class="gs-layer" aria-hidden="true"></div>
+        <div id="viewer" class="viewer" aria-live="polite"></div>
+        <div class="topbar">
+          <div class="brand-lockup">
+            <!-- <h1>Appartment tour</h1> -->
+            </div>
+          </div>
+        </div>
+        <div class="viewer-help">Drag to look around <span aria-hidden="true">·</span> Click a marker to move</div>
+        <div id="loader" class="overlay-message" role="status">
+          <span class="spinner" aria-hidden="true"></span>
+          <span>Preparing the tour…</span>
+        </div>
+        <div id="error" class="overlay-message error-message" role="alert" hidden></div>
+      </section>
+
+      <aside class="info-panel">
+        <div class="panel-heading">
+          <p class="eyebrow">Explore the tour</p>
+          <h2 id="scene-title">Loading scene…</h2>
+          <p id="scene-description" class="scene-description">Use the 3D markers in the panorama or choose a room below.</p>
+        </div>
+
+        <div class="scene-list-header">
+          <span>Rooms</span>
+          <span id="scene-position">—</span>
+        </div>
+        <nav id="scene-list" class="scene-list" aria-label="Tour rooms"></nav>
+
+        <div class="panel-footer">
+          <span class="footer-dot"></span>
+          <span>360° interactive tour</span>
+          <span class="footer-spacer"></span>
+          <span id="last-updated">Live preview</span>
+        </div>
+      </aside>
+    </main>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
