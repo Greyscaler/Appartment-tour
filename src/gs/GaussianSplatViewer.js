@@ -2,10 +2,19 @@ import * as pc from 'playcanvas';
 import { easeInOut, interpolatePose } from './cameraMath';
 
 export class GaussianSplatViewer {
-  constructor(container, { url, debug = false } = {}) {
+  constructor(container, {
+    url,
+    debug = false,
+    performanceMode = true,
+    performanceScale = 0.8,
+    performanceSplatBudget = 1_000_000,
+  } = {}) {
     this.container = container;
     this.url = url;
     this.debug = debug;
+    this.performanceMode = performanceMode;
+    this.performanceScale = performanceScale;
+    this.performanceSplatBudget = performanceSplatBudget;
     this.canvas = document.createElement('canvas');
     this.canvas.setAttribute('aria-hidden', 'true');
     container.append(this.canvas);
@@ -23,11 +32,15 @@ export class GaussianSplatViewer {
         graphicsDeviceOptions: { antialias: false, alpha: true, powerPreference: 'high-performance' },
       });
       this.app.setCanvasFillMode(pc.FILLMODE_NONE);
-      this.app.setCanvasResolution(pc.RESOLUTION_AUTO);
+      // Match SuperSplat's always-on Performance Mode: render the GS layer at
+      // a reduced internal resolution while keeping the canvas visually full-size.
+      this.app.setCanvasResolution(pc.RESOLUTION_FIXED, 1, 1);
       this.app.scene.ambientLight = new pc.Color(0.7, 0.7, 0.7);
       // Keep streamed SOG data resident and avoid a global splat cap that can
       // make the reconstruction visibly fall back to coarse/raw splats during moves.
-      this.app.scene.gsplat.splatBudget = 0;
+      this.app.scene.gsplat.splatBudget = this.performanceMode
+        ? this.performanceSplatBudget
+        : 0;
       this.app.scene.gsplat.cooldownTicks = 600;
       this.app.scene.gsplat.lodUnderfillLimit = 4;
 
@@ -105,7 +118,11 @@ export class GaussianSplatViewer {
 
   resize() {
     if (this.app && this.container.clientWidth && this.container.clientHeight) {
-      this.app.resizeCanvas(this.container.clientWidth, this.container.clientHeight);
+      const scale = this.performanceMode ? this.performanceScale : 1;
+      const pixelRatio = window.devicePixelRatio || 1;
+      const width = Math.max(1, Math.round(this.container.clientWidth * pixelRatio * scale));
+      const height = Math.max(1, Math.round(this.container.clientHeight * pixelRatio * scale));
+      this.app.resizeCanvas(width, height);
     }
   }
 
