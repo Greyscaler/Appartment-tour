@@ -184,14 +184,17 @@ export class WebGpuGaussianSplatViewer {
     });
   }
 
-  async animateCamera(startPose, endPose, duration) {
+  async animateCamera(startPose, endPose, duration, posePath = null) {
     if (!this.ready) return;
     return new Promise((resolve) => {
       const started = performance.now();
       const tick = (now) => {
         if (this.destroyed) return resolve();
         const progress = Math.min(1, (now - started) / duration);
-        this.setCameraPose(interpolatePose(startPose, endPose, easeInOut(progress)));
+        const pose = posePath
+          ? posePath[Math.min(posePath.length - 1, Math.round(progress * (posePath.length - 1)))]
+          : interpolatePose(startPose, endPose, easeInOut(progress));
+        this.setCameraPose(pose);
         if (progress < 1) requestAnimationFrame(tick);
         else resolve();
       };

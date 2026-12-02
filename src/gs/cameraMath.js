@@ -94,3 +94,12 @@ export function easeInOut(amount) {
   }
   return 0.5 * plateauVelocity * ramp + plateauVelocity * (amount - ramp);
 }
+
+export function precomputePosePath(start, end, duration) {
+  const frameCount = Math.max(2, Math.ceil(duration / (1000 / 60)) + 1);
+  const path = new Array(frameCount);
+  for (let index = 0; index < frameCount; index += 1) {
+    path[index] = interpolatePose(start, end, easeInOut(index / (frameCount - 1)));
+  }
+  return path;
+}

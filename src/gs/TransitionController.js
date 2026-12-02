@@ -1,4 +1,4 @@
-import { panoramaToWorldDirection, poseFromDirection, worldToPanoramaPosition, easeInOut } from './cameraMath';
+import { panoramaToWorldDirection, poseFromDirection, worldToPanoramaPosition, precomputePosePath } from './cameraMath';
 
 export const GS_TRANSITION_CONFIG = {
   enabled: true,
@@ -50,6 +50,7 @@ export class TransitionController {
     const duration = distance > 0
       ? (distance / this.config.speed) * 1000
       : this.config.duration;
+    const posePath = precomputePosePath(startPose, endPose, duration);
     this.gsViewer.setCameraPose(startPose);
     // A marker click can move the GS camera to a new source viewpoint. Warm that
     // viewpoint while the panorama is still opaque so intermediate splat frames
@@ -61,7 +62,7 @@ export class TransitionController {
       this.viewerElement.style.transition = `opacity ${this.config.fadeOutDuration}ms ease`;
       this.viewerElement.style.opacity = '0';
       await wait(this.config.fadeOutDuration);
-      await Promise.all([destinationLoad, this.gsViewer.animateCamera(startPose, endPose, duration)]);
+      await Promise.all([destinationLoad, this.gsViewer.animateCamera(startPose, endPose, duration, posePath)]);
       this.viewer.rotate(worldToPanoramaPosition(destination, finalDirection));
       this.viewerElement.style.transition = `opacity ${this.config.fadeInDuration}ms ease`;
       this.viewerElement.style.opacity = '1';
