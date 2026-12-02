@@ -7,6 +7,7 @@ import './style.css';
 import { GaussianSplatViewer } from './gs/GaussianSplatViewer';
 import { WebGpuGaussianSplatViewer } from './gs/WebGpuGaussianSplatViewer';
 import { GS_TRANSITION_CONFIG, TransitionController } from './gs/TransitionController';
+import { panoramaToWorldDirection, poseFromDirection } from './gs/cameraMath';
 
 // Increase this value to spread multiple navigation arrows farther apart.
 // The value is in radians: 0.14 ≈ 8 degrees per arrow step.
@@ -27,13 +28,16 @@ const splatBudgetValue = document.querySelector('#splat-budget-value');
 const resolutionScaleInput = document.querySelector('#resolution-scale');
 const resolutionScaleValue = document.querySelector('#resolution-scale-value');
 const taaToggle = document.querySelector('#taa-toggle');
+const webGpuToggle = document.querySelector('#webgpu-toggle');
 
 let tourData;
 let virtualTour;
+let panoramaViewer;
 let currentSceneId;
 let transitionController;
 let originalSetCurrentNode;
 let gsViewer;
+let gsSwitching = false;
 
 function setResolutionScale(value) {
   const scale = Math.min(1, Math.max(0.5, Number(value) || 1));
@@ -59,6 +63,58 @@ function setSplatBudget(value) {
 splatBudgetInput.addEventListener('input', ({ target }) => setSplatBudget(target.value));
 resolutionScaleInput.addEventListener('input', ({ target }) => setResolutionScale(target.value));
 taaToggle.addEventListener('change', ({ target }) => gsViewer?.setTaaEnabled(target.checked));
+
+function currentGsPose() {
+  const scene = tourData?.scenes.find((item) => item.id === currentSceneId);
+  if (!scene || !panoramaViewer) return null;
+  const position = panoramaViewer.getPosition();
+  const fov = panoramaViewer.dataHelper.zoomLevelToFov(panoramaViewer.getZoomLevel());
+  return poseFromDirection(scene.position, panoramaToWorldDirection(scene, position.yaw, position.pitch), fov);
+}
+
+async function switchGsRenderer(useWebGpu) {
+  if (gsSwitching || !gsViewer || !transitionController || transitionController.active) return;
+  const currentIsWebGpu = gsViewer instanceof WebGpuGaussianSplatViewer;
+  if (currentIsWebGpu === useWebGpu) return;
+
+  gsSwitching = true;
+  webGpuToggle.disabled = true;
+  const previousViewer = gsViewer;
+  const pose = currentGsPose();
+  const nextViewer = useWebGpu
+    ? new WebGpuGaussianSplatViewer(gsLayer, {
+        url: `${import.meta.env.BASE_URL}splat/lod-meta.json`,
+        debug: GS_TRANSITION_CONFIG.debug,
+      })
+    : new GaussianSplatViewer(gsLayer, {
+        url: `${import.meta.env.BASE_URL}splat/lod-meta.json`,
+        debug: GS_TRANSITION_CONFIG.debug,
+      });
+
+  try {
+    const ready = await nextViewer.initialize();
+    if (!ready) throw new Error('The selected Gaussian splat renderer is unavailable.');
+    gsViewer = nextViewer;
+    transitionController.gsViewer = nextViewer;
+    taaToggle.disabled = !nextViewer.supportsTaa;
+    setSplatBudget(splatBudgetInput.value);
+    setResolutionScale(resolutionScaleInput.value);
+    nextViewer.setTaaEnabled(taaToggle.checked);
+    if (pose) nextViewer.setCameraPose(pose);
+    previousViewer.destroy();
+  } catch (error) {
+    nextViewer.destroy();
+    webGpuToggle.checked = currentIsWebGpu;
+    console.warn('Could not switch Gaussian splat renderer.', error);
+  } finally {
+    webGpuToggle.disabled = false;
+    gsSwitching = false;
+  }
+}
+
+webGpuToggle.addEventListener('change', ({ target }) => {
+  void switchGsRenderer(target.checked);
+});
 
 function showError(message) {
   loader.hidden = true;
@@ -218,6 +274,7 @@ async function loadTour() {
       }]],
     });
 
+    panoramaViewer = viewer;
     virtualTour = viewer.getPlugin(VirtualTourPlugin);
     originalSetCurrentNode = virtualTour.setCurrentNode.bind(virtualTour);
     virtualTour.addEventListener('node-changed', ({ node }) => updateSceneDetails(node.id));
@@ -227,6 +284,8 @@ async function loadTour() {
     splatBudgetInput.disabled = typeof gsViewer?.setSplatBudget !== 'function';
     resolutionScaleInput.disabled = typeof gsViewer?.setResolutionScale !== 'function';
     taaToggle.disabled = !gsViewer?.supportsTaa;
+    webGpuToggle.disabled = !(gsViewer instanceof WebGpuGaussianSplatViewer);
+    webGpuToggle.checked = gsViewer instanceof WebGpuGaussianSplatViewer;
     setSplatBudget(splatBudgetInput.value);
     setResolutionScale(resolutionScaleInput.value);
     gsViewer?.setTaaEnabled(taaToggle.checked);

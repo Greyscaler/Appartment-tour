@@ -58,9 +58,6 @@ export class WebGpuGaussianSplatViewer {
       // viewer has no UI in this integration, but this guard also protects
       // against a stale local-storage preference or external state changes.
       this.viewer.state.performanceMode = true;
-      this.viewer.events.on('performanceMode:changed', (enabled) => {
-        if (!enabled && !this.destroyed) this.viewer.state.performanceMode = true;
-      });
       // Use the lowest quality budget as well. Performance Mode changes the
       // renderer to stochastic rendering; the quality level controls the splat
       // budget and render resolution.

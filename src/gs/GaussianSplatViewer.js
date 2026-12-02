@@ -34,9 +34,9 @@ export class GaussianSplatViewer {
         graphicsDeviceOptions: { antialias: false, alpha: true, powerPreference: 'high-performance' },
       });
       this.app.setCanvasFillMode(pc.FILLMODE_NONE);
-      // Match SuperSplat's always-on Performance Mode: render the GS layer at
-      // a reduced internal resolution while keeping the canvas visually full-size.
-      this.app.setCanvasResolution(pc.RESOLUTION_FIXED, 1, 1);
+      // The actual drawing-buffer size is controlled by resize(). Do not leave
+      // PlayCanvas in fixed 1x1 resolution: that makes the WebGL canvas appear
+      // as a solid background even when its CSS size fills the viewport.
       this.app.scene.ambientLight = new pc.Color(0.7, 0.7, 0.7);
       // Keep streamed SOG data resident and avoid a global splat cap that can
       // make the reconstruction visibly fall back to coarse/raw splats during moves.
@@ -138,14 +138,21 @@ export class GaussianSplatViewer {
       const pixelRatio = window.devicePixelRatio || 1;
       const width = Math.max(1, Math.round(this.container.clientWidth * pixelRatio * scale));
       const height = Math.max(1, Math.round(this.container.clientHeight * pixelRatio * scale));
-      this.app.resizeCanvas(width, height);
+      const graphicsDevice = this.app.graphicsDevice;
+      if (graphicsDevice.width !== width || graphicsDevice.height !== height) {
+        graphicsDevice.setResolution(width, height);
+      }
     }
   }
 
   destroy() {
     this.destroyed = true;
     this.resizeObserver?.disconnect();
-    this.app?.destroy();
+    // PlayCanvas can leave graphicsDevice unset when an asset load fails.
+    // Application.destroy() assumes it exists, so only destroy a fully created
+    // app and still release the canvas in the partial-initialization case.
+    if (this.app?.graphicsDevice) this.app.destroy();
+    this.app = null;
     this.canvas.remove();
   }
 }
