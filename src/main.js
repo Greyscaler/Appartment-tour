@@ -29,6 +29,8 @@ const resolutionScaleInput = document.querySelector('#resolution-scale');
 const resolutionScaleValue = document.querySelector('#resolution-scale-value');
 const taaToggle = document.querySelector('#taa-toggle');
 const webGpuToggle = document.querySelector('#webgpu-toggle');
+const renderControls = document.querySelector('#render-controls');
+const controlsToggle = document.querySelector('#controls-toggle');
 
 let tourData;
 let virtualTour;
@@ -60,9 +62,19 @@ function setSplatBudget(value) {
   gsViewer?.setSplatBudget(budget);
 }
 
+const mobilePerformancePreset = window.matchMedia('(pointer: coarse)').matches;
+webGpuToggle.checked = mobilePerformancePreset;
+setSplatBudget(mobilePerformancePreset ? 1000000 : 5000000);
+
 splatBudgetInput.addEventListener('input', ({ target }) => setSplatBudget(target.value));
 resolutionScaleInput.addEventListener('input', ({ target }) => setResolutionScale(target.value));
 taaToggle.addEventListener('change', ({ target }) => gsViewer?.setTaaEnabled(target.checked));
+controlsToggle.addEventListener('click', () => {
+  const hidden = renderControls.hidden;
+  renderControls.hidden = !hidden;
+  controlsToggle.textContent = hidden ? 'Hide settings' : 'Show settings';
+  controlsToggle.setAttribute('aria-expanded', String(hidden));
+});
 
 function currentGsPose() {
   const scene = tourData?.scenes.find((item) => item.id === currentSceneId);
@@ -239,21 +251,24 @@ async function loadTour() {
     tourData = await response.json();
     validateTour(tourData);
     renderSceneList(tourData.scenes);
-    const webGpuViewer = new WebGpuGaussianSplatViewer(gsLayer, {
+    const createWebGpuViewer = () => new WebGpuGaussianSplatViewer(gsLayer, {
       url: `${import.meta.env.BASE_URL}splat/lod-meta.json`,
       debug: GS_TRANSITION_CONFIG.debug,
     });
-    // Prefer SuperSplat's WebGPU stochastic renderer. Keep the existing
-    // PlayCanvas viewer as a fallback for browsers without WebGPU.
-    const gsReadyPromise = webGpuViewer.initialize().then(async (webGpuReady) => {
-      if (webGpuReady) {
-        gsViewer = webGpuViewer;
+    const createWebGlViewer = () => new GaussianSplatViewer(gsLayer, {
+      url: `${import.meta.env.BASE_URL}splat/lod-meta.json`,
+      debug: GS_TRANSITION_CONFIG.debug,
+    });
+    // Use the performance preset for mobile and the full-quality WebGL preset
+    // for desktop. If the preferred renderer is unavailable, use the other one.
+    const preferredViewer = mobilePerformancePreset ? createWebGpuViewer() : createWebGlViewer();
+    const fallbackViewer = mobilePerformancePreset ? createWebGlViewer() : createWebGpuViewer();
+    const gsReadyPromise = preferredViewer.initialize().then(async (preferredReady) => {
+      if (preferredReady) {
+        gsViewer = preferredViewer;
         return true;
       }
-      gsViewer = new GaussianSplatViewer(gsLayer, {
-        url: `${import.meta.env.BASE_URL}splat/lod-meta.json`,
-        debug: GS_TRANSITION_CONFIG.debug,
-      });
+      gsViewer = fallbackViewer;
       return gsViewer.initialize();
     });
 
@@ -284,7 +299,9 @@ async function loadTour() {
     splatBudgetInput.disabled = typeof gsViewer?.setSplatBudget !== 'function';
     resolutionScaleInput.disabled = typeof gsViewer?.setResolutionScale !== 'function';
     taaToggle.disabled = !gsViewer?.supportsTaa;
-    webGpuToggle.disabled = !(gsViewer instanceof WebGpuGaussianSplatViewer);
+    // The desktop preset intentionally starts in WebGL, but Performance must
+    // remain available so the user can switch to WebGPU manually.
+    webGpuToggle.disabled = false;
     webGpuToggle.checked = gsViewer instanceof WebGpuGaussianSplatViewer;
     setSplatBudget(splatBudgetInput.value);
     setResolutionScale(resolutionScaleInput.value);
