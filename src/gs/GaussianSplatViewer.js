@@ -15,6 +15,8 @@ export class GaussianSplatViewer {
     this.performanceMode = performanceMode;
     this.performanceScale = performanceScale;
     this.performanceSplatBudget = performanceSplatBudget;
+    this.resolutionScale = 1;
+    this.supportsTaa = false;
     this.canvas = document.createElement('canvas');
     this.canvas.setAttribute('aria-hidden', 'true');
     container.append(this.canvas);
@@ -90,6 +92,15 @@ export class GaussianSplatViewer {
     this.camera.camera.horizontalFov = false;
   }
 
+  setResolutionScale(value) {
+    this.resolutionScale = Math.min(1, Math.max(0.5, Number(value) || 1));
+    this.resize();
+  }
+
+  setTaaEnabled() {
+    // The legacy WebGL renderer has no SuperSplat stochastic TAA pipeline.
+  }
+
   warmup(frameCount = 18) {
     return new Promise((resolve) => {
       let frames = 0;
@@ -118,7 +129,7 @@ export class GaussianSplatViewer {
 
   resize() {
     if (this.app && this.container.clientWidth && this.container.clientHeight) {
-      const scale = this.performanceMode ? this.performanceScale : 1;
+      const scale = (this.performanceMode ? this.performanceScale : 1) * this.resolutionScale;
       const pixelRatio = window.devicePixelRatio || 1;
       const width = Math.max(1, Math.round(this.container.clientWidth * pixelRatio * scale));
       const height = Math.max(1, Math.round(this.container.clientHeight * pixelRatio * scale));

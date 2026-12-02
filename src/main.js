@@ -22,12 +22,27 @@ const sceneTitle = document.querySelector('#scene-title');
 const sceneDescription = document.querySelector('#scene-description');
 const sceneList = document.querySelector('#scene-list');
 const scenePosition = document.querySelector('#scene-position');
+const resolutionScaleInput = document.querySelector('#resolution-scale');
+const resolutionScaleValue = document.querySelector('#resolution-scale-value');
+const taaToggle = document.querySelector('#taa-toggle');
 
 let tourData;
 let virtualTour;
 let currentSceneId;
 let transitionController;
 let originalSetCurrentNode;
+let gsViewer;
+
+function setResolutionScale(value) {
+  const scale = Math.min(1, Math.max(0.5, Number(value) || 1));
+  resolutionScaleInput.value = String(scale);
+  resolutionScaleValue.value = `${Math.round(scale * 100)}%`;
+  resolutionScaleValue.textContent = `${Math.round(scale * 100)}%`;
+  gsViewer?.setResolutionScale(scale);
+}
+
+resolutionScaleInput.addEventListener('input', ({ target }) => setResolutionScale(target.value));
+taaToggle.addEventListener('change', ({ target }) => gsViewer?.setTaaEnabled(target.checked));
 
 function showError(message) {
   loader.hidden = true;
@@ -158,7 +173,6 @@ async function loadTour() {
     });
     // Prefer SuperSplat's WebGPU stochastic renderer. Keep the existing
     // PlayCanvas viewer as a fallback for browsers without WebGPU.
-    let gsViewer;
     const gsReadyPromise = webGpuViewer.initialize().then(async (webGpuReady) => {
       if (webGpuReady) {
         gsViewer = webGpuViewer;
@@ -194,6 +208,10 @@ async function loadTour() {
     await virtualTour.setNodes(createViewerNodes(tourData.scenes), tourData.startScene || tourData.scenes[0].id);
     updateSceneDetails(currentSceneId || tourData.startScene || tourData.scenes[0].id);
     await gsReadyPromise;
+    resolutionScaleInput.disabled = typeof gsViewer?.setResolutionScale !== 'function';
+    taaToggle.disabled = !gsViewer?.supportsTaa;
+    setResolutionScale(resolutionScaleInput.value);
+    gsViewer?.setTaaEnabled(taaToggle.checked);
     transitionController = new TransitionController({
       viewer,
       virtualTour,

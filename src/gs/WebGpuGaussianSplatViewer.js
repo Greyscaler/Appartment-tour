@@ -15,6 +15,13 @@ export class WebGpuGaussianSplatViewer {
     this.viewer = null;
     this.camera = null;
     this.activeFov = null;
+    this.splatRenderer = null;
+    this.resolutionScale = 1;
+    this.supportsTaa = true;
+    this.resizeObserver = null;
+    this.applyResolution = null;
+    this.splatRendererChanged = null;
+    this.taaEnabled = true;
     this.ready = false;
     this.destroyed = false;
   }
@@ -33,6 +40,11 @@ export class WebGpuGaussianSplatViewer {
         // The official camera-state hook is exposed by the debug controller.
         // We hide that controller immediately after initialization below.
         debug: true,
+      });
+
+      this.splatRendererChanged = this.viewer.events.on('splatRenderer:changed', (renderer) => {
+        this.splatRenderer = renderer;
+        this.applyTaa();
       });
 
       // createViewer may fall back to WebGL when WebGPU is unavailable. In that
@@ -72,6 +84,7 @@ export class WebGpuGaussianSplatViewer {
         }
       };
       this.viewer.app.on('update', this.forceCameraProjection);
+      this.setupResolutionHandler();
 
       // createViewer resolves when the GPU device exists and loading starts,
       // not when the first complete splat frame is visible. Do not let the
@@ -114,6 +127,46 @@ export class WebGpuGaussianSplatViewer {
     this.viewer.app.renderNextFrame = true;
   }
 
+  setResolutionScale(value) {
+    this.resolutionScale = Math.min(1, Math.max(0.5, Number(value) || 1));
+    this.applyResolution?.();
+    if (this.viewer?.app) this.viewer.app.renderNextFrame = true;
+  }
+
+  setTaaEnabled(enabled) {
+    this.taaEnabled = Boolean(enabled);
+    this.applyTaa();
+  }
+
+  applyTaa() {
+    if (!this.splatRenderer) return;
+    this.splatRenderer.variant.taa = this.taaEnabled ? 'on' : 'off';
+    this.splatRenderer.applyVariant();
+    if (this.viewer?.app) this.viewer.app.renderNextFrame = true;
+  }
+
+  setupResolutionHandler() {
+    const canvas = this.viewer.app.graphicsDevice.canvas;
+    const applyResolution = () => {
+      if (this.destroyed || !this.viewer?.app || !this.container.clientWidth || !this.container.clientHeight) return;
+      const cssWidth = this.container.clientWidth;
+      const cssHeight = this.container.clientHeight;
+      const maxDimension = window.matchMedia('(pointer: coarse)').matches ? 1080 : 2160;
+      const pixelRatio = Math.min(window.devicePixelRatio || 1, maxDimension / Math.max(cssWidth, cssHeight));
+      const width = Math.max(1, Math.round(cssWidth * pixelRatio * this.resolutionScale));
+      const height = Math.max(1, Math.round(cssHeight * pixelRatio * this.resolutionScale));
+      if (canvas.width !== width || canvas.height !== height) {
+        this.viewer.app.graphicsDevice.setResolution(width, height);
+      }
+    };
+    this.applyResolution = applyResolution;
+    this.viewer.app.on('framerender', applyResolution);
+    this.resizeObserver = new ResizeObserver(applyResolution);
+    this.resizeObserver.observe(this.container);
+    window.addEventListener('resize', applyResolution);
+    applyResolution();
+  }
+
   warmup(frameCount = 18) {
     return new Promise((resolve) => {
       let frames = 0;
@@ -146,6 +199,12 @@ export class WebGpuGaussianSplatViewer {
     if (this.viewer?.app && this.forceCameraProjection) {
       this.viewer.app.off('update', this.forceCameraProjection);
     }
+    if (this.viewer?.app && this.applyResolution) {
+      this.viewer.app.off('framerender', this.applyResolution);
+    }
+    this.resizeObserver?.disconnect();
+    window.removeEventListener('resize', this.applyResolution);
+    this.splatRendererChanged?.off();
     this.viewer?.destroy();
     this.viewer = null;
     this.camera = null;

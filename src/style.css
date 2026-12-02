@@ -17,6 +17,14 @@ h1 { font-size: clamp(1.2rem, 2vw, 1.65rem); }
 .tour-status { display: flex; align-items: center; gap: 8px; padding: 9px 13px; border: 1px solid rgba(255,255,255,.18); border-radius: 999px; background: rgba(11,19,32,.45); color: rgba(255,255,255,.86); font-size: 12px; backdrop-filter: blur(10px); }
 .status-dot, .footer-dot { width: 7px; height: 7px; border-radius: 50%; background: #82c7a0; box-shadow: 0 0 0 4px rgba(130,199,160,.12); }
 .viewer-help { position: absolute; bottom: 27px; left: 34px; z-index: 2; color: rgba(255,255,255,.68); font-size: 12px; letter-spacing: .03em; }
+.render-controls { position: absolute; right: 34px; bottom: 22px; z-index: 3; display: flex; align-items: end; gap: 18px; padding: 10px 12px; border: 1px solid rgba(255,255,255,.16); border-radius: 10px; background: rgba(11,19,32,.62); color: rgba(255,255,255,.82); font-size: 11px; backdrop-filter: blur(10px); }
+.resolution-control { display: grid; gap: 5px; min-width: 150px; }
+.resolution-control span { display: flex; justify-content: space-between; gap: 12px; }
+.resolution-control output { color: #e8c894; }
+.resolution-control input { width: 100%; accent-color: #e8c894; }
+.taa-control { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.taa-control input { accent-color: #e8c894; }
+.render-controls input:disabled { cursor: wait; opacity: .5; }
 .overlay-message { position: absolute; inset: 50% auto auto 50%; display: flex; transform: translate(-50%, -50%); align-items: center; gap: 10px; padding: 14px 18px; border-radius: 8px; background: rgba(11,19,32,.88); color: #fff; font-size: 14px; z-index: 4; }
 .overlay-message[hidden] { display: none; }
 .error-message { max-width: min(420px, calc(100% - 40px)); color: #ffd7ca; line-height: 1.5; text-align: center; }
@@ -35,4 +43,4 @@ h1 { font-size: clamp(1.2rem, 2vw, 1.65rem); }
 .scene-arrow { font-size: 18px; opacity: .8; }
 .panel-footer { display: flex; flex: 0 0 auto; align-items: center; gap: 8px; padding-top: 22px; color: #9a8b7b; font-size: 11px; letter-spacing: .04em; }
 .footer-spacer { flex: 1; }
-@media (max-width: 800px) { .viewer-panel { min-height: 0; height: 100dvh; } .topbar { inset: 18px 18px auto; } .viewer-help { bottom: 16px; left: 18px; } }
+@media (max-width: 800px) { .viewer-panel { min-height: 0; height: 100dvh; } .topbar { inset: 18px 18px auto; } .viewer-help { bottom: 16px; left: 18px; } .render-controls { right: 12px; bottom: 42px; left: 12px; justify-content: space-between; } }
