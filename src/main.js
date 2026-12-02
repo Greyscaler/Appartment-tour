@@ -28,8 +28,9 @@ const splatBudgetValue = document.querySelector('#splat-budget-value');
 const resolutionScaleInput = document.querySelector('#resolution-scale');
 const resolutionScaleValue = document.querySelector('#resolution-scale-value');
 const taaToggle = document.querySelector('#taa-toggle');
+const taaControl = document.querySelector('#taa-control');
 const webGpuToggle = document.querySelector('#webgpu-toggle');
-const renderControls = document.querySelector('#render-controls');
+const renderFields = document.querySelector('#render-fields');
 const controlsToggle = document.querySelector('#controls-toggle');
 
 let tourData;
@@ -70,9 +71,9 @@ splatBudgetInput.addEventListener('input', ({ target }) => setSplatBudget(target
 resolutionScaleInput.addEventListener('input', ({ target }) => setResolutionScale(target.value));
 taaToggle.addEventListener('change', ({ target }) => gsViewer?.setTaaEnabled(target.checked));
 controlsToggle.addEventListener('click', () => {
-  const hidden = renderControls.hidden;
-  renderControls.hidden = !hidden;
-  controlsToggle.textContent = hidden ? 'Hide settings' : 'Show settings';
+  const hidden = renderFields.hidden;
+  renderFields.hidden = !hidden;
+  controlsToggle.textContent = hidden ? 'Hide' : 'Show';
   controlsToggle.setAttribute('aria-expanded', String(hidden));
 });
 
@@ -109,6 +110,7 @@ async function switchGsRenderer(useWebGpu) {
     gsViewer = nextViewer;
     transitionController.gsViewer = nextViewer;
     taaToggle.disabled = !nextViewer.supportsTaa;
+    taaControl.hidden = !nextViewer.supportsTaa;
     setSplatBudget(splatBudgetInput.value);
     setResolutionScale(resolutionScaleInput.value);
     nextViewer.setTaaEnabled(taaToggle.checked);
@@ -299,6 +301,7 @@ async function loadTour() {
     splatBudgetInput.disabled = typeof gsViewer?.setSplatBudget !== 'function';
     resolutionScaleInput.disabled = typeof gsViewer?.setResolutionScale !== 'function';
     taaToggle.disabled = !gsViewer?.supportsTaa;
+    taaControl.hidden = !gsViewer?.supportsTaa;
     // The desktop preset intentionally starts in WebGL, but Performance must
     // remain available so the user can switch to WebGPU manually.
     webGpuToggle.disabled = false;
