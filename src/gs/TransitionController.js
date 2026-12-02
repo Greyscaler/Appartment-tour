@@ -40,17 +40,6 @@ export class TransitionController {
     const startPose = poseFromDirection(source.position, direction, fov);
     const finalDirection = direction;
     const endPose = poseFromDirection(destination.position, finalDirection, fov);
-    const distance = Math.hypot(
-      endPose.position.x - startPose.position.x,
-      endPose.position.y - startPose.position.y,
-      endPose.position.z - startPose.position.z,
-    );
-    // Keep the camera's world-space speed constant; longer links simply take
-    // longer to traverse instead of moving faster than short links.
-    const duration = distance > 0
-      ? (distance / this.config.speed) * 1000
-      : this.config.duration;
-    const posePath = precomputePosePath(startPose, endPose, duration);
     this.gsViewer.setCameraPose(startPose);
     // A marker click can move the GS camera to a new source viewpoint. Warm that
     // viewpoint while the panorama is still opaque so intermediate splat frames
@@ -58,11 +47,38 @@ export class TransitionController {
     await this.gsViewer.warmup(8);
     this.viewerElement.style.opacity = '1';
     try {
-      const destinationLoad = originalSetCurrentNode(sceneId, { ...(options || {}), transition: false }, fromLink);
+      // VirtualTourPlugin starts loading linked panoramas in the background.
+      // Wait for that exact preload promise while keeping the current panorama
+      // visible. This makes setCurrentNode swap to the cached texture instead
+      // of starting a new panorama load during the GS transition.
+      const preload = this.virtualTour.state?.preload?.[sceneId];
+      if (preload && typeof preload.then === 'function') {
+        await preload;
+      }
+
+      const distance = Math.hypot(
+        endPose.position.x - startPose.position.x,
+        endPose.position.y - startPose.position.y,
+        endPose.position.z - startPose.position.z,
+      );
+      // Keep the camera's world-space speed constant; longer links simply take
+      // longer to traverse instead of moving faster than short links.
+      const duration = distance > 0
+        ? (distance / this.config.speed) * 1000
+        : this.config.duration;
+      const posePath = precomputePosePath(startPose, endPose, duration);
+
+      // Hide the panorama only after its background preload has completed.
+      // This gives the browser a frame to apply opacity before the cached
+      // destination is activated in the hidden Pano layer.
       this.viewerElement.style.transition = `opacity ${this.config.fadeOutDuration}ms ease`;
       this.viewerElement.style.opacity = '0';
       await wait(this.config.fadeOutDuration);
-      await Promise.all([destinationLoad, this.gsViewer.animateCamera(startPose, endPose, duration, posePath)]);
+
+      // Activate and finish preparing the cached panorama while it is hidden.
+      // The GS movement starts only after Pano Viewer has completed the swap.
+      await originalSetCurrentNode(sceneId, { ...(options || {}), transition: false }, fromLink);
+      await this.gsViewer.animateCamera(startPose, endPose, duration, posePath);
       this.viewer.rotate(worldToPanoramaPosition(destination, finalDirection));
       this.viewerElement.style.transition = `opacity ${this.config.fadeInDuration}ms ease`;
       this.viewerElement.style.opacity = '1';
