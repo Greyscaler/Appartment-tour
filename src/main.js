@@ -41,6 +41,8 @@ let transitionController;
 let originalSetCurrentNode;
 let gsViewer;
 let gsSwitching = false;
+let pendingRenderer;
+let rendererRetryTimer;
 
 function setResolutionScale(value) {
   const scale = Math.min(1, Math.max(0.5, Number(value) || 1));
@@ -63,7 +65,13 @@ function setSplatBudget(value) {
   gsViewer?.setSplatBudget(budget);
 }
 
-const mobilePerformancePreset = window.matchMedia('(pointer: coarse)').matches;
+function isMobileDevice() {
+  const coarsePointer = window.matchMedia('(pointer: coarse)').matches;
+  const mobileUserAgent = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
+  return coarsePointer || mobileUserAgent;
+}
+
+const mobilePerformancePreset = isMobileDevice();
 webGpuToggle.checked = mobilePerformancePreset;
 setSplatBudget(mobilePerformancePreset ? 1000000 : 5000000);
 
@@ -85,8 +93,26 @@ function currentGsPose() {
   return poseFromDirection(scene.position, panoramaToWorldDirection(scene, position.yaw, position.pitch), fov);
 }
 
+function scheduleGsRendererSwitch(useWebGpu) {
+  pendingRenderer = useWebGpu;
+  if (rendererRetryTimer) return;
+
+  const retry = () => {
+    rendererRetryTimer = null;
+    if (!transitionController || transitionController.active || gsSwitching) {
+      rendererRetryTimer = window.setTimeout(retry, 100);
+      return;
+    }
+    const requestedRenderer = pendingRenderer;
+    pendingRenderer = undefined;
+    if (requestedRenderer !== undefined) void switchGsRenderer(requestedRenderer);
+  };
+
+  retry();
+}
+
 async function switchGsRenderer(useWebGpu) {
-  if (gsSwitching || !gsViewer || !transitionController || transitionController.active) return;
+  if (gsSwitching || !gsViewer || !transitionController) return;
   const currentIsWebGpu = gsViewer instanceof WebGpuGaussianSplatViewer;
   if (currentIsWebGpu === useWebGpu) return;
 
@@ -127,7 +153,7 @@ async function switchGsRenderer(useWebGpu) {
 }
 
 webGpuToggle.addEventListener('change', ({ target }) => {
-  void switchGsRenderer(target.checked);
+  scheduleGsRendererSwitch(target.checked);
 });
 
 function showError(message) {
@@ -261,8 +287,8 @@ async function loadTour() {
       url: `${import.meta.env.BASE_URL}splat/lod-meta.json`,
       debug: GS_TRANSITION_CONFIG.debug,
     });
-    // Use the performance preset for mobile and the full-quality WebGL preset
-    // for desktop. If the preferred renderer is unavailable, use the other one.
+    // Use WebGPU Performance on mobile and WebGL on desktop. If the preferred
+    // renderer is unavailable, use the other one as a fallback.
     const preferredViewer = mobilePerformancePreset ? createWebGpuViewer() : createWebGlViewer();
     const fallbackViewer = mobilePerformancePreset ? createWebGlViewer() : createWebGpuViewer();
     const gsReadyPromise = preferredViewer.initialize().then(async (preferredReady) => {
