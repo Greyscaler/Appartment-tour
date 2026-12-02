@@ -5,9 +5,9 @@ export class GaussianSplatViewer {
   constructor(container, {
     url,
     debug = false,
-    performanceMode = true,
-    performanceScale = 0.8,
-    performanceSplatBudget = 1_000_000,
+    performanceMode = false,
+    performanceScale = 1,
+    performanceSplatBudget = 0,
   } = {}) {
     this.container = container;
     this.url = url;
@@ -97,9 +97,12 @@ export class GaussianSplatViewer {
     this.resize();
   }
 
-  setSplatBudget() {
-    // The WebGPU viewer owns the active splat budget. This fallback keeps the
-    // control harmless when WebGPU is unavailable.
+  setSplatBudget(value) {
+    const budget = Math.min(5000000, Math.max(100000, Math.round(Number(value) || 2000000)));
+    const gsplat = this.app?.scene?.gsplat;
+    if (!gsplat) return;
+    gsplat.splatBudget = budget;
+    this.app.renderNextFrame = true;
   }
 
   setTaaEnabled() {
