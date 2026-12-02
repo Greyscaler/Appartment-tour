@@ -43,12 +43,17 @@ function setResolutionScale(value) {
   gsViewer?.setResolutionScale(scale);
 }
 
+function formatSplatBudget(value) {
+  const budget = Number(value) || 2000000;
+  return budget >= 1000000 ? `${(budget / 1000000).toFixed(1)}M` : `${Math.round(budget / 1000)}K`;
+}
+
 function setSplatBudget(value) {
-  const scale = Math.min(1, Math.max(0.05, Number(value) || 1));
-  splatBudgetInput.value = String(scale);
-  splatBudgetValue.value = `${Math.round(scale * 100)}%`;
-  splatBudgetValue.textContent = `${Math.round(scale * 100)}%`;
-  gsViewer?.setSplatBudget(scale);
+  const budget = Math.min(5000000, Math.max(100000, Math.round(Number(value) || 2000000)));
+  splatBudgetInput.value = String(budget);
+  splatBudgetValue.value = formatSplatBudget(budget);
+  splatBudgetValue.textContent = formatSplatBudget(budget);
+  gsViewer?.setSplatBudget(budget);
 }
 
 splatBudgetInput.addEventListener('input', ({ target }) => setSplatBudget(target.value));
@@ -179,7 +184,7 @@ async function loadTour() {
     validateTour(tourData);
     renderSceneList(tourData.scenes);
     const webGpuViewer = new WebGpuGaussianSplatViewer(gsLayer, {
-      url: `${import.meta.env.BASE_URL}Appartment.sog`,
+      url: `${import.meta.env.BASE_URL}splat/lod-meta.json`,
       debug: GS_TRANSITION_CONFIG.debug,
     });
     // Prefer SuperSplat's WebGPU stochastic renderer. Keep the existing
@@ -190,7 +195,7 @@ async function loadTour() {
         return true;
       }
       gsViewer = new GaussianSplatViewer(gsLayer, {
-        url: `${import.meta.env.BASE_URL}Appartment.sog`,
+        url: `${import.meta.env.BASE_URL}splat/lod-meta.json`,
         debug: GS_TRANSITION_CONFIG.debug,
       });
       return gsViewer.initialize();

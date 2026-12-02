@@ -59,7 +59,7 @@ export class GaussianSplatViewer {
       this.resizeObserver = new ResizeObserver(() => this.resize());
       this.resizeObserver.observe(this.container);
 
-      this.asset = new pc.Asset('Appartment.sog', 'gsplat', { url: this.url });
+      this.asset = new pc.Asset('StreamedSOG', 'gsplat', { url: this.url });
       await new Promise((resolve, reject) => {
         this.asset.once('load', resolve);
         this.asset.once('error', reject);

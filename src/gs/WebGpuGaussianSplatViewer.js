@@ -17,10 +17,6 @@ export class WebGpuGaussianSplatViewer {
     this.activeFov = null;
     this.splatRenderer = null;
     this.resolutionScale = 1;
-    this.splatBudgetScale = 1;
-    this.baseSplatBudget = null;
-    this.singleFileBudgetCap = null;
-    this.singleFileOriginalCounts = new Map();
     this.supportsTaa = true;
     this.resizeObserver = null;
     this.applyResolution = null;
@@ -99,8 +95,6 @@ export class WebGpuGaussianSplatViewer {
         });
       }
       this.container.querySelector('.sse-debug-panel')?.style.setProperty('display', 'none', 'important');
-      this.baseSplatBudget = this.viewer.app.scene.gsplat?.splatBudget ?? null;
-      this.installSingleFileBudgetCap();
       this.ready = true;
       return true;
     } catch (error) {
@@ -140,39 +134,11 @@ export class WebGpuGaussianSplatViewer {
   }
 
   setSplatBudget(value) {
-    this.splatBudgetScale = Math.min(1, Math.max(0.05, Number(value) || 1));
+    const budget = Math.min(5000000, Math.max(100000, Math.round(Number(value) || 2000000)));
     const gsplat = this.viewer?.app?.scene?.gsplat;
-    if (!gsplat || !this.baseSplatBudget) return;
-    gsplat.splatBudget = Math.max(1, Math.round(this.baseSplatBudget * this.splatBudgetScale));
-    this.singleFileBudgetCap = gsplat.splatBudget;
-    // The stochastic renderer caches its resident set. Invalidate that cache
-    // so the draw chunks are rebuilt with the new cap on the next frame.
-    if (this.splatRenderer?.set) this.splatRenderer.set = null;
+    if (!gsplat) return;
+    gsplat.splatBudget = budget;
     this.viewer.app.renderNextFrame = true;
-  }
-
-  installSingleFileBudgetCap() {
-    const renderer = this.splatRenderer;
-    const resource = this.viewer?.app?.scene?.gsplat?.resource;
-    if (!renderer || resource?.octree || renderer.__appartmentBudgetPatched) return;
-
-    const rebuildChunkTable = renderer.rebuildChunkTable.bind(renderer);
-    renderer.rebuildChunkTable = (set) => {
-      for (const [node, count] of this.singleFileOriginalCounts) node.count = count;
-      this.singleFileOriginalCounts.clear();
-
-      let remaining = this.singleFileBudgetCap ?? Infinity;
-      for (const node of set.nodes) {
-        const originalCount = node.count;
-        const count = Math.max(0, Math.min(originalCount, remaining));
-        this.singleFileOriginalCounts.set(node, originalCount);
-        node.count = count;
-        remaining -= count;
-      }
-      rebuildChunkTable(set);
-    };
-    renderer.__appartmentBudgetPatched = true;
-    this.singleFileBudgetCap = this.baseSplatBudget;
   }
 
   setTaaEnabled(enabled) {
@@ -247,7 +213,6 @@ export class WebGpuGaussianSplatViewer {
     this.resizeObserver?.disconnect();
     window.removeEventListener('resize', this.applyResolution);
     this.splatRendererChanged?.off();
-    this.singleFileOriginalCounts.clear();
     this.viewer?.destroy();
     this.viewer = null;
     this.camera = null;
