@@ -54,7 +54,7 @@ export class TransitionController {
     // A marker click can move the GS camera to a new source viewpoint. Warm that
     // viewpoint while the panorama is still opaque so intermediate splat frames
     // are never exposed to the user.
-    await this.gsViewer.warmup(18);
+    await this.gsViewer.warmup(8);
     this.viewerElement.style.opacity = '1';
     try {
       const destinationLoad = originalSetCurrentNode(sceneId, { ...(options || {}), transition: false }, fromLink);

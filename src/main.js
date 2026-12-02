@@ -32,6 +32,7 @@ const taaControl = document.querySelector('#taa-control');
 const webGpuToggle = document.querySelector('#webgpu-toggle');
 const renderFields = document.querySelector('#render-fields');
 const controlsToggle = document.querySelector('#controls-toggle');
+const commitHash = document.querySelector('#commit-hash');
 
 let tourData;
 let virtualTour;
@@ -72,6 +73,7 @@ function isMobileDevice() {
 }
 
 const mobilePerformancePreset = isMobileDevice();
+commitHash.textContent = __APP_COMMIT__;
 webGpuToggle.checked = mobilePerformancePreset;
 setSplatBudget(mobilePerformancePreset ? 1000000 : 5000000);
 
@@ -309,6 +311,7 @@ async function loadTour() {
       plugins: [[VirtualTourPlugin, {
         positionMode: 'manual',
         renderMode: '3d',
+        preload: true,
         transitionOptions: {
           showLoader: true,
           speed: '12rpm',
