@@ -290,13 +290,13 @@ async function loadTour() {
     // Use WebGPU Performance on mobile and WebGL on desktop. If the preferred
     // renderer is unavailable, use the other one as a fallback.
     const preferredViewer = mobilePerformancePreset ? createWebGpuViewer() : createWebGlViewer();
-    const fallbackViewer = mobilePerformancePreset ? createWebGlViewer() : createWebGpuViewer();
+    const createFallbackViewer = mobilePerformancePreset ? createWebGlViewer : createWebGpuViewer;
     const gsReadyPromise = preferredViewer.initialize().then(async (preferredReady) => {
       if (preferredReady) {
         gsViewer = preferredViewer;
         return true;
       }
-      gsViewer = fallbackViewer;
+      gsViewer = createFallbackViewer();
       return gsViewer.initialize();
     });
 
