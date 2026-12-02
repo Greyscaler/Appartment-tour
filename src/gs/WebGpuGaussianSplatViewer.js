@@ -17,6 +17,8 @@ export class WebGpuGaussianSplatViewer {
     this.activeFov = null;
     this.splatRenderer = null;
     this.resolutionScale = 1;
+    this.splatBudgetScale = 1;
+    this.baseSplatBudget = null;
     this.supportsTaa = true;
     this.resizeObserver = null;
     this.applyResolution = null;
@@ -95,6 +97,7 @@ export class WebGpuGaussianSplatViewer {
         });
       }
       this.container.querySelector('.sse-debug-panel')?.style.setProperty('display', 'none', 'important');
+      this.baseSplatBudget = this.viewer.app.scene.gsplat?.splatBudget ?? null;
       this.ready = true;
       return true;
     } catch (error) {
@@ -131,6 +134,14 @@ export class WebGpuGaussianSplatViewer {
     this.resolutionScale = Math.min(1, Math.max(0.5, Number(value) || 1));
     this.applyResolution?.();
     if (this.viewer?.app) this.viewer.app.renderNextFrame = true;
+  }
+
+  setSplatBudget(value) {
+    this.splatBudgetScale = Math.min(1, Math.max(0.05, Number(value) || 1));
+    const gsplat = this.viewer?.app?.scene?.gsplat;
+    if (!gsplat || !this.baseSplatBudget) return;
+    gsplat.splatBudget = Math.max(1, Math.round(this.baseSplatBudget * this.splatBudgetScale));
+    this.viewer.app.renderNextFrame = true;
   }
 
   setTaaEnabled(enabled) {

@@ -22,6 +22,8 @@ const sceneTitle = document.querySelector('#scene-title');
 const sceneDescription = document.querySelector('#scene-description');
 const sceneList = document.querySelector('#scene-list');
 const scenePosition = document.querySelector('#scene-position');
+const splatBudgetInput = document.querySelector('#splat-budget');
+const splatBudgetValue = document.querySelector('#splat-budget-value');
 const resolutionScaleInput = document.querySelector('#resolution-scale');
 const resolutionScaleValue = document.querySelector('#resolution-scale-value');
 const taaToggle = document.querySelector('#taa-toggle');
@@ -41,6 +43,15 @@ function setResolutionScale(value) {
   gsViewer?.setResolutionScale(scale);
 }
 
+function setSplatBudget(value) {
+  const scale = Math.min(1, Math.max(0.05, Number(value) || 1));
+  splatBudgetInput.value = String(scale);
+  splatBudgetValue.value = `${Math.round(scale * 100)}%`;
+  splatBudgetValue.textContent = `${Math.round(scale * 100)}%`;
+  gsViewer?.setSplatBudget(scale);
+}
+
+splatBudgetInput.addEventListener('input', ({ target }) => setSplatBudget(target.value));
 resolutionScaleInput.addEventListener('input', ({ target }) => setResolutionScale(target.value));
 taaToggle.addEventListener('change', ({ target }) => gsViewer?.setTaaEnabled(target.checked));
 
@@ -188,7 +199,7 @@ async function loadTour() {
     const viewer = new Viewer({
       container: viewerElement,
       loadingImg: false,
-      touchmoveTwoFingers: true,
+      touchmoveTwoFingers: false,
       mousewheelCtrlKey: true,
       navbar: ['zoom', 'move', 'fullscreen'],
       plugins: [[VirtualTourPlugin, {
@@ -208,8 +219,10 @@ async function loadTour() {
     await virtualTour.setNodes(createViewerNodes(tourData.scenes), tourData.startScene || tourData.scenes[0].id);
     updateSceneDetails(currentSceneId || tourData.startScene || tourData.scenes[0].id);
     await gsReadyPromise;
+    splatBudgetInput.disabled = typeof gsViewer?.setSplatBudget !== 'function';
     resolutionScaleInput.disabled = typeof gsViewer?.setResolutionScale !== 'function';
     taaToggle.disabled = !gsViewer?.supportsTaa;
+    setSplatBudget(splatBudgetInput.value);
     setResolutionScale(resolutionScaleInput.value);
     gsViewer?.setTaaEnabled(taaToggle.checked);
     transitionController = new TransitionController({

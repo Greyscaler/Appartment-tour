@@ -97,6 +97,11 @@ export class GaussianSplatViewer {
     this.resize();
   }
 
+  setSplatBudget() {
+    // The WebGPU viewer owns the active splat budget. This fallback keeps the
+    // control harmless when WebGPU is unavailable.
+  }
+
   setTaaEnabled() {
     // The legacy WebGL renderer has no SuperSplat stochastic TAA pipeline.
   }
