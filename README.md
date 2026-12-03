@@ -30,13 +30,13 @@ These Gaussians can be used to reconstruct and explore a real environment in 3D.
 
 ### Gaussian Splatting in action
 
-![Gaussian Splatting kitchen view](./docs/media/splat-kitchen.gif)
+<p align="center">
+  <img src="./docs/media/splat-turntable.gif" width="32%">
+  <img src="./docs/media/splat-room.gif" width="32%">
+  <img src="./docs/media/splat-kitchen.gif" width="32%">
+</p>
 
-![Gaussian Splatting room view](./docs/media/splat-room.gif)
-
-![Gaussian Splatting turntable view](./docs/media/splat-turntable.gif)
-
-[Open the apartment Gaussian Splat in SuperSplat](https://superspl.at/scene/65f22eb4)
+[Link to the apartment Gaussian Splat](https://superspl.at/scene/65f22eb4)
 
 ## Why not use Gaussian Splatting alone?
 
@@ -46,7 +46,7 @@ However, using Gaussian Splatting alone is not ideal for an interior tour. Many 
 
 This demo was captured using a Nothing Phone (3a) Android smartphone with an 8 MP, f/2.2, 15 mm, 120° ultrawide camera, without LiDAR support.
 
-![Nothing Phone (3a)](./docs/media/nothing-phone-3a.webp)
+<img src="./docs/media/nothing-phone-3a.webp" width="256">
 
 ## Combining both approaches
 
