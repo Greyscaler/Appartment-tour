@@ -2,6 +2,12 @@
 
 This demo explores how two technologies—panorama tours and Gaussian Splatting—can be combined to create a more immersive and user-friendly apartment tour experience.
 
+<p align="center">
+  <img src="./docs/media/panorama-1.gif" width="32%">
+  <img src="./docs/media/panorama-2.gif" width="32%">
+  <img src="./docs/media/panorama-3.gif" width="32%">
+</p>
+
 You can try the demo here:
 
 https://greyscaler.github.io/Appartment-tour/
