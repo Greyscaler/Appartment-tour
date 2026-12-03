@@ -1,76 +1,67 @@
-# Harbor House 360° Apartment Tour
+# Apartment Tour
 
-A small, modular panorama tour player built with Vite, JavaScript ES modules, Photo Sphere Viewer v5, and its Virtual Tour Plugin.
+This demo explores how two technologies—panorama tours and Gaussian Splatting—can be combined to create a more immersive and user-friendly apartment tour experience.
 
-## Run locally
+You can try the demo here:
 
-```bash
-npm install
-npm run dev
-```
+https://greyscaler.github.io/Appartment-tour/
 
-Open the local URL printed by Vite. `npm run build` creates the production site in `dist/`; `npm run preview` serves that build locally.
+The demo includes several settings:
 
-## Tour data
+- **Splat budget** — controls the visual fidelity of the Gaussian Splat.
+- **Resolution** — controls the panorama resolution.
+- **Performance** — switches between two different rendering engines.
 
-All tour content lives in [`public/tour.json`](./public/tour.json), so the player logic can be reused with a different apartment. The file contains a `startScene` ID and a `scenes` array. Every scene requires:
+## The problem with traditional panorama tours
 
-- `id`: unique string used by scene links
-- `panorama`: absolute URL or path relative to `public/`
-- `title`: display name
-- `links`: array of neighboring scene links
+While researching panorama tours, I identified two main limitations.
 
-Each link requires a `nodeId` that matches another scene and a `position` with numeric `yaw` and `pitch` values in radians. Optional `label` and scene `description` values improve the UI. Relative panorama paths are resolved against the deployed site base URL.
+The first is the lack of immersion during transitions between panoramas. When moving from one panorama to another, the experience can feel like switching between separate images rather than moving through the same physical space.
 
-The app validates required fields, duplicate IDs, unknown connections, and marker positions before initializing the viewer. When a scene has `position` and `cameraTarget`, both are interpreted as local Cartesian `[x, y, z]` coordinates, with `y` as height. The player calculates each link direction relative to the current camera target. Replace the sample URLs with your own equirectangular panoramas, for example `panoramas/space-01.jpg` for `public/panoramas/space-01.jpg`.
+The second limitation is that panoramas are difficult to edit after they have been captured. The final result depends heavily on the quality and conditions of the original panorama shots. If something is captured incorrectly, it may be necessary to return to the location and photograph the entire space again under the same lighting conditions.
 
-## Deployment to GitHub Pages
+## The idea: using Gaussian Splatting
 
-The workflow in [`.github/workflows/deploy.yml`](./.github/workflows/deploy.yml) builds and deploys on pushes to `main`. Vite derives the project-site base path from `GITHUB_REPOSITORY`, so asset and JSON URLs work on `https://<user>.github.io/<repository>/`. In the repository settings, set Pages → Build and deployment → Source to **GitHub Actions**.
+I began exploring whether Gaussian Splatting could help solve both of these problems.
 
-## Scope
+Gaussian Splatting is a technique for rendering photorealistic 3D scenes in real time. Instead of representing a scene with traditional polygon meshes or relying on slow neural-network rendering, it represents the environment using millions of small, soft 3D shapes called Gaussians.
 
-This MVP includes the panorama viewer, 3D manual-position navigation markers, smooth plugin transitions, direction continuity handled by Photo Sphere Viewer, responsive controls, loading/error states, and external JSON configuration. COLMAP, automatic camera graphs, floor plans, and Gaussian Splatting transitions are intentionally not included.
-# Apartment tour
+These Gaussians can be used to reconstruct and explore a real environment in 3D.
 
-This Vite application combines the existing Photo Sphere Viewer virtual tour with a background Gaussian Splat renderer. The panorama remains the final visible renderer; the splat layer is used only during movement between viewpoints.
+### Gaussian Splatting in action
 
-## Development
+![Gaussian Splatting kitchen view](./docs/media/splat-kitchen.gif)
 
-```bash
-npm install
-npm run dev
-```
+![Gaussian Splatting room view](./docs/media/splat-room.gif)
 
-Build and preview the production bundle with:
+![Gaussian Splatting turntable view](./docs/media/splat-turntable.gif)
 
-```bash
-npm run build
-npm run preview
-```
+[Open the apartment Gaussian Splat in SuperSplat](https://superspl.at/scene/65f22eb4)
 
-The app uses `@playcanvas/supersplat-viewer` and `playcanvas`. The reconstruction is loaded once from `public/Appartment.sog` (the spelling is intentional) using Vite's `BASE_URL`, so GitHub Pages sub-path deployments continue to work.
+## Why not use Gaussian Splatting alone?
 
-## Camera and transitions
+A Gaussian Splat can be created from a single video or from a set of photographs covering the entire apartment.
 
-Each scene's `position` and `cameraTarget` in `public/tour.json` are preserved as the source of truth. Coordinates use X/Z for the horizontal plane and Y-up. The panorama's current yaw/pitch is converted relative to the scene's `cameraTarget`, then applied to the PlayCanvas camera. The final world direction is mapped back into the destination panorama before its fade-in.
+However, using Gaussian Splatting alone is not ideal for an interior tour. Many Gaussian Splat players are not designed specifically for this type of experience. Their controls can feel unfamiliar, and continuously rendering the full 3D scene can require significant computing resources.
 
-Transition configuration lives in `src/gs/TransitionController.js`:
+This demo was captured using a Nothing Phone (3a) Android smartphone with an 8 MP, f/2.2, 15 mm, 120° ultrawide camera, without LiDAR support.
 
-```js
-const GS_TRANSITION_CONFIG = {
-  enabled: true,
-  duration: 1200,
-  fadeOutDuration: 250,
-  fadeInDuration: 250,
-  debug: false,
-};
-```
+![Nothing Phone (3a)](./docs/media/nothing-phone-3a.webp)
 
-The SOG is loaded once, while the PlayCanvas camera is translated and quaternion-interpolated for each navigation. If WebGL or SOG initialization fails, the app reports the issue in the console and falls back to normal panorama navigation.
+## Combining both approaches
 
-## Deployment
+Because of these limitations, I decided to combine panorama tours with Gaussian Splatting.
 
-Run `npm run build` and deploy the generated `dist` directory. `vite.config.js` contains the existing GitHub Pages base-path configuration.
+The panoramas are used for the main viewing experience, while the Gaussian Splat is displayed during transitions between viewpoints.
 
-The installed SuperSplat Viewer API does not expose a general arbitrary camera-pose setter. The integration therefore uses the supported PlayCanvas engine layer directly for precise per-frame camera control, without relying on SuperSplat Viewer private properties. Actual GPU/browser rendering still needs verification in a browser with WebGL support; the production build validates the module and asset wiring.
+This approach provides several benefits:
+
+- Panoramas can be rendered at high resolution and used for normal exploration.
+- Gaussian Splatting creates a more immersive transition between viewpoints.
+- The number and position of panorama cameras can be chosen freely.
+- Connections between viewpoints could be generated automatically from the 3D scene.
+- The Gaussian Splat does not need to be rendered continuously, which improves performance.
+- The familiar panorama controls are easier for users to understand and make the tour easy to navigate on mobile devices as well.
+- The experience feels more immersive, as if the user is moving through the same 3D space rather than leaving one panorama and opening another.
+
+The goal of this experiment is to combine the accessibility and performance of panorama tours with the flexibility and immersion of Gaussian Splatting.
